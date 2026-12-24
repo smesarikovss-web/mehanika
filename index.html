@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Механика — Тренажёр</title>
+<style>
+body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:10px;display:flex;justify-content:center;min-height:100vh}
+.app{width:100%;max-width:560px;background:#1e293b;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+header{background:#2563eb;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:700;font-size:16px}
+.tabs{display:flex;background:#0f172a;border-bottom:1px solid #334155;flex-wrap:wrap}
+.tab{flex:1;padding:12px 6px;text-align:center;font-size:13px;font-weight:700;cursor:pointer;color:#94a3b8;border:none;background:none}
+.tab.active{color:#38bdf8;border-bottom:2px solid #38bdf8}
+.card{padding:16px;flex:1;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.badge{background:#1d4ed8;color:#dbeafe;font-size:12px;padding:4px 10px;border-radius:99px;width:fit-content}
+.q{font-size:18px;font-weight:700;line-height:1.4;margin-bottom:8px}
+.opt{background:#334155;padding:14px;border-radius:12px;font-size:15px;line-height:1.4;cursor:pointer;transition:.15s;border:2px solid transparent}
+.opt:active{transform:scale(.98)}
+.opt.correct{background:#052e16;border-color:#22c55e;color:#bbf7d0}
+.opt.wrong{background:#450a0a;border-color:#ef4444;color:#fecaca}
+.opt.disabled{pointer-events:none;opacity:.7}
+.feedback{padding:12px;border-radius:10px;font-size:15px;display:none}
+.feedback.show{display:block}
+.feedback.ok{background:#0f2a1a;border-left:4px solid #22c55e}
+.feedback.bad{background:#2a0f0f;border-left:4px solid #ef4444}
+.ctrl{padding:12px 16px 18px;display:flex;flex-direction:column;gap:8px}
+button.main{width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;background:#2563eb;color:#fff}
+button.main:disabled{opacity:.4}
+button.reset{background:#7f1d1d;color:#fecaca;font-size:13px;padding:10px}
+.result-item{background:#2a0f0f;border-left:4px solid #ef4444;padding:12px;border-radius:10px;margin-bottom:10px;font-size:14px;line-height:1.4}
+.result-item .rq{font-weight:700;color:#fecaca;margin-bottom:6px}
+.result-item .ru{color:#fca5a5}
+.result-item .rc{color:#86efac;margin-top:4px}
+.summary{font-size:22px;font-weight:800;text-align:center;margin:10px 0}
+.empty{text-align:center;color:#94a3b8;padding:40px 20px;font-size:16px}
+</style>
+</head>
+<body>
+<div class="app">
+<header><span>⚙️ Механика</span><span id="score">0 / 46</span></header>
+<div class="tabs">
+  <button class="tab active" id="tabExam" onclick="switchTab('exam')">📝 Экзамен</button>
+  <button class="tab" id="tabErrors" onclick="switchTab('errors')">⚠️ Ошибки</button>
+  <button class="tab" id="tabWeak" onclick="switchTab('weak')">🔥 Слабые места</button>
+</div>
+<div class="card">
+  <span class="badge" id="badge"></span>
+  <div class="q" id="q"></div>
+  <div id="opts"></div>
+  <div class="feedback" id="fb"></div>
+</div>
+<div class="ctrl">
+  <button class="main" id="nextBtn" onclick="next()" disabled>Дальше →</button>
+  <button class="main reset" onclick="resetProgress()">🗑 Сбросить весь прогресс</button>
+</div>
+</div>
+<script>
+const questions = [
+{q:"1. Определение науки – механики.", a:"Наука о движении тел и силах", opts:["Наука о массах тел","Наука о свете","Наука о тепле","Наука о механическом движении тел и силах"]},
+{q:"2. Основная задача механики?", a:"Определить положение тела в любой момент", opts:["Найти массу тела","Найти температуру","Найти объём","Найти энергию"]},
+{q:"3. Определение плоской системы сил?", a:"Силы в одной плоскости", opts:["Силы в 3D","Силы в одной точке","Силы параллельны","Силы равны нулю"]},
+{q:"4. Определение пространственной системы сил?", a:"Силы в разных плоскостях", opts:["Силы в одной плоскости","Силы сходятся","Силы равны","Силы параллельны"]},
+{q:"5. Дайте определение сходящейся системе сил?", a:"Линии сил пересекаются в одной точке", opts:["Силы в одной плоскости","Силы параллельны","Силы противоположны","Силы равны"]},
+{q:"6. Что называется приведением системы сил.", a:"Замена сложной системы более простой", opts:["Умножение сил","Деление сил","Сложение масс","Замена простой системы сложной"]},
+{q:"7. Определение кинематики.", a:"Движение без учёта причин", opts:["Движение с силами","Только покой","Только вращение","Движение с учётом сил"]},
+{q:"8. Определение основной задачи кинематики.", a:"Найти траекторию, скорость, ускорение", opts:["Найти массу","Найти силу","Найти энергию","Найти объём"]},
+{q:"9. Виды движения в кинематике?", a:"Поступательное, вращательное, плоское, сложное", opts:["Только поступательное","Только вращательное","Только плоское","Только сложное"]},
+{q:"10. Формула пути?", a:"S = v · t; S = v0·t + (a·t²)/2", opts:["F = m · a","F = k · x","S = a / t","S = v / t"]},
+{q:"11. Чему равна средняя скорость?", a:"Весь путь / всё время", opts:["Сумма скоростей","Максимальная скорость","Скорость в конце","Среднее арифметическое скоростей"]},
+{q:"12. Что означает относительность движения.", a:"Зависимость от системы отсчёта", opts:["Абсолютность скорости","Независимость от времени","Постоянство пути","Независимость от места"]},
+{q:"13. Характеристики движения?", a:"Траектория, путь, перемещение, скорость, ускорение, время", opts:["Масса, объём, плотность","Сила, момент, импульс","Температура, давление","Работа, мощность, энергия"]},
+{q:"14. Определение траектории.", a:"Линия движения", opts:["Длина пути","Вектор перемещения","Скорость","Ускорение"]},
+{q:"15. Определение пути.", a:"Длина траектории", opts:["Вектор от начала к концу","Скорость","Ускорение","Время"]},
+{q:"16. Определение перемещения.", a:"Вектор от начала к концу", opts:["Длина траектории","Скорость","Время","Ускорение"]},
+{q:"17. Определение материальной точки.", a:"Тело, размерами которого пренебрегаем", opts:["Тело с массой 0","Тело без формы","Точка на карте","Тело без объёма"]},
+{q:"18. Определение скорости.", a:"Быстрота изменения положения", opts:["Быстрота изменения массы","Сила","Ускорение","Быстрота изменения времени"]},
+{q:"19. Определение ускорения.", a:"Быстрота изменения скорости", opts:["Быстрота изменения пути","Сила","Масса","Быстрота изменения времени"]},
+{q:"20. Определение системы отсчёта.", a:"Тело отсчёта + координаты + часы", opts:["Только часы","Только тело","Только координаты","Тело отсчёта без часов"]},
+{q:"21. Определение динамики.", a:"Движение вместе с причинами", opts:["Движение без сил","Только покой","Только вращение","Движение без причин"]},
+{q:"22. Основные задачи динамики.", a:"По силам найти движение и наоборот", opts:["Найти массу","Найти объём","Найти температуру","Найти энергию"]},
+{q:"23. Назовите четыре типа фундаментальных взаимодействий, существующих в природе.", a:"Гравитационное, электромагнитное, сильное, слабое", opts:["Механическое, тепловое, световое, звуковое","Трение, упругость, вес, инерция","Только гравитационное и электромагнитное","Сильное, слабое, магнитное, оптическое"]},
+{q:"24. Определение силы в механике.", a:"Мера механического действия одного тела на другое", opts:["Масса тела","Скорость тела","Ускорение","Мера инертности тела"]},
+{q:"25. Чем характеризуется сила в механике?", a:"Точка приложения, направление, величина", opts:["Только масса","Только скорость","Только время","Только ускорение"]},
+{q:"26. Что называется инертностью тела?", a:"Сопротивляться изменению скорости", opts:["Свойство притягиваться","Свойство двигаться","Свойство нагреваться","Свойство менять массу"]},
+{q:"27. Второй закон Ньютона.", a:"F = m · a", opts:["S = v · t","F = k · x","F = μ · N","F = m / a"]},
+{q:"28. Определение силы упругости.", a:"F = k · x", opts:["F = m · a","F = μ · N","S = v · t","F = k / x"]},
+{q:"29. Определение силы трения.", a:"F_тр = μ · N", opts:["F = k · x","F = m · a","S = v · t","F_тр = μ / N"]},
+{q:"30. Определение веса тела.", a:"Сила, с которой тело давит на опору/подвес", opts:["Масса тела","Скорость тела","Ускорение","Сила притяжения к Земле"]},
+{q:"31. Определение перегрузки.", a:"Вес больше обычного", opts:["Масса больше обычной","Скорость больше","Ускорение больше","Вес меньше обычного"]},
+{q:"32. Определение деформации.", a:"Изменение формы или размеров", opts:["Изменение массы","Изменение скорости","Изменение температуры","Изменение объёма при нагреве"]},
+{q:"33. Виды деформаций?", a:"Упругие/пластические; растяжение, сжатие, сдвиг, кручение, изгиб", opts:["Только растяжение и сжатие","Только изгиб","Только кручение","Упругие и неупругие только"]},
+{q:"34. Определение прочности.", a:"Сопротивляться разрушению", opts:["Способность гнуться","Способность не опрокидываться","Способность нагреваться","Способность сжиматься"]},
+{q:"35. Определение жёсткости.", a:"Сопротивляться деформации", opts:["Способность разрушаться","Способность опрокидываться","Способность двигаться","Способность растягиваться"]},
+{q:"36. Определение устойчивости.", a:"Сохранять равновесие, не опрокидываться", opts:["Способность гнуться","Способность разрушаться","Способность нагреваться","Способность сжиматься"]},
+{q:"37. Определение расчетной схемы.", a:"Упрощённая модель конструкции", opts:["Точный чертёж","Фотография","Масса конструкции","Полная копия здания"]},
+{q:"38. Виды конструкционных элементов по геометрическим признакам.", a:"Брус, пластина, массив", opts:["Шар, куб, цилиндр","Точка, линия, плоскость","Сила, момент, пара","Стержень, балка, ферма"]},
+{q:"39. Определение бруса.", a:"Длина >> других размеров", opts:["Толщина мала","Все размеры равны","Это шар","Это куб"]},
+{q:"40. Определение пластины.", a:"Толщина мала, два размера большие", opts:["Длина >> других","Все размеры равны","Это куб","Это шар"]},
+{q:"41. Определение массива.", a:"Все три размера соизмеримы", opts:["Длина >> других","Толщина мала","Это лист","Это стержень"]},
+{q:"42. Определение нагрузки.", a:"Внешняя сила на конструкцию", opts:["Внутреннее напряжение","Масса конструкции","Скорость ветра","Давление внутри материала"]},
+{q:"43. Виды деформаций стержня.", a:"Растяжение/сжатие, сдвиг, кручение, изгиб", opts:["Только изгиб","Только кручение","Только растяжение","Только сжатие"]},
+{q:"44. Определение сдвига.", a:"Слои смещаются параллельно", opts:["Сжатие на малой площади","Изменение длины","Вращение вокруг оси","Изгиб вокруг оси"]},
+{q:"45. Определение смятия.", a:"Сжатие на малой площади", opts:["Слои смещаются параллельно","Изменение длины","Вращение","Изгиб"]},
+{q:"Задача: F1 = 44 кН, F2 = 22 кН, F3 = 11 кН. Определить FΣ.", a:"77 кН (все в одну); 55 кН; 11 кН", opts:["Только 77 кН","Только 55 кН","Только 11 кН","Только 0 кН"]}
+];
+
+const STORAGE_KEY = 'meh_progress_v3';
+let activeList = [];
+let cur = 0, answered = false, correctCount = 0;
+let mistakes = [];
+let progress = { errors: {}, history: [] };
+
+function norm(s){ return (s||'').toLowerCase().replace(/[.,;:!?()\s–—-]/g,''); }
+function loadProgress(){
+  try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) progress = Object.assign({ errors: {}, history: [] }, JSON.parse(raw)); }
+  catch(e) { progress = { errors: {}, history: [] }; }
+}
+function saveProgress(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); }
+function addError(qObj, myAnswer){
+  const key = qObj.q;
+  if (!progress.errors[key]) progress.errors[key] = { q: qObj.q, correct: qObj.a, my: myAnswer, count: 1 };
+  else { progress.errors[key].count++; progress.errors[key].my = myAnswer; }
+  saveProgress();
+}
+function removeError(qText){ delete progress.errors[qText]; saveProgress(); }
+function addHistory(correct, total, mode){
+  progress.history.push({ date: new Date().toLocaleString(), correct, total, mode });
+  if (progress.history.length > 10) progress.history.shift();
+  saveProgress();
+}
+
+const qEl=document.getElementById('q'),optsEl=document.getElementById('opts'),fb=document.getElementById('fb'),
+badge=document.getElementById('badge'),score=document.getElementById('score'),nextBtn=document.getElementById('nextBtn');
+
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function uniqueOptions(item){
+  const base = [item.a, ...(item.opts||[]).filter(o => norm(o) !== norm(item.a))];
+  const seen = new Set();
+  const res = [];
+  base.forEach(o => {
+    const k = norm(o);
+    if (!seen.has(k)) { seen.add(k); res.push(o); }
+  });
+  return shuffle(res);
+}
+
+function startExam(){ activeList = shuffle([...questions]); cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render(); }
+function startErrorsMode(){
+  const errArr = Object.values(progress.errors);
+  if (errArr.length === 0) return showEmpty('Ошибок пока нет! Пройди экзамен, и ошибки появятся здесь.');
+  activeList = shuffle(errArr.map(e => { const found = questions.find(q => q.q === e.q); return found || { q: e.q, a: e.correct, opts: [e.correct, '—', '—', '—'] }; }));
+  cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render();
+}
+function startWeakMode(){
+  const errArr = Object.values(progress.errors).sort((a,b) => b.count - a.count);
+  if (errArr.length === 0) return showEmpty('Слабых мест пока нет! Сначала пройди экзамен.');
+  activeList = shuffle(errArr.map(e => { const found = questions.find(q => q.q === e.q); return found || { q: e.q, a: e.correct, opts: [e.correct, '—', '—', '—'] }; }));
+  cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render();
+}
+function showEmpty(msg){ badge.textContent='Пусто'; qEl.textContent=msg; optsEl.innerHTML='<div class="empty">'+msg+'</div>'; fb.className=''; nextBtn.style.display='none'; }
+
+function render(){
+  answered=false; nextBtn.disabled=true; fb.className='feedback'; fb.innerHTML='';
+  if (!activeList.length) return showEmpty('Нет вопросов.');
+  const item=activeList[cur];
+  badge.textContent='Вопрос '+(cur+1)+' из '+activeList.length;
+  score.textContent=correctCount+' / '+(cur+1);
+  qEl.textContent=item.q;
+  optsEl.innerHTML='';
+  const all=uniqueOptions(item);
+  all.forEach(opt=>{ const d=document.createElement('div'); d.className='opt'; d.textContent=opt; d.onclick=()=>choose(d,opt,item.a); optsEl.appendChild(d); });
+  nextBtn.textContent=(cur===activeList.length-1)?'Завершить':'Дальше →';
+}
+
+function choose(el,opt,correct){
+  if (answered) return;
+  answered=true;
+  document.querySelectorAll('.opt').forEach(o=>o.classList.add('disabled'));
+  if (norm(opt)===norm(correct)) {
+    el.classList.add('correct'); correctCount++;
+    fb.className='feedback ok show'; fb.textContent='✅ Верно!';
+    removeError(activeList[cur].q);
+  } else {
+    el.classList.add('wrong');
+    document.querySelectorAll('.opt').forEach(o=>{ if(norm(o.textContent)===norm(correct)) o.classList.add('correct'); });
+    fb.className='feedback bad show'; fb.textContent='❌ Неверно. Правильный ответ: '+correct;
+    mistakes.push({q:activeList[cur].q, my:opt, correct:correct});
+    addError(activeList[cur], opt);
+  }
+  nextBtn.disabled=false;
+  score.textContent=correctCount+' / '+(cur+1);
+}
+
+function next(){ if (cur<activeList.length-1) { cur++; render(); } else showResults(); }
+
+function showResults(){
+  const total=activeList.length; const wrong=total-correctCount;
+  qEl.textContent='🎉 Тест завершён!'; badge.textContent='Результат';
+  optsEl.innerHTML=''; fb.className='';
+  let html='<div class="summary">'+correctCount+' / '+total+'</div>';
+  html+='<div style="text-align:center;color:#94a3b8;margin-bottom:12px">Ошибок: '+wrong+'</div>';
+  if (mistakes.length===0) html+='<div style="text-align:center;color:#86efac;font-size:18px">🔥 Идеально! Ни одной ошибки!</div>';
+  else {
+    html+='<div style="margin-bottom:10px;font-weight:700;color:#fca5a5">Разбор ошибок:</div>';
+    mistakes.forEach((m,i)=>{ html+='<div class="result-item"><div class="rq">'+(i+1)+'. '+m.q+'</div><div class="ru">❌ Твой ответ: '+m.my+'</div><div class="rc">✅ Правильно: '+m.correct+'</div></div>'; });
+  }
+  optsEl.innerHTML=html;
+  addHistory(correctCount,total,'exam');
+  nextBtn.textContent='Пройти заново'; nextBtn.disabled=false;
+  nextBtn.onclick=()=>{ startExam(); nextBtn.onclick=next; };
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  if (tab==='exam') { document.getElementById('tabExam').classList.add('active'); startExam(); }
+  else if (tab==='errors') { document.getElementById('tabErrors').classList.add('active'); startErrorsMode(); }
+  else { document.getElementById('tabWeak').classList.add('active'); startWeakMode(); }
+}
+
+function resetProgress(){
+  if (!confirm('Сбросить весь прогресс (ошибки и историю)?')) return;
+  progress={errors:{},history:[]}; saveProgress(); switchTab('exam');
+}
+
+loadProgress(); startExam();
+</script>
+</body>
+</html>
