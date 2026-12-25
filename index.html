@@ -51,6 +51,11 @@ textarea{width:100%;min-height:100px;background:#0f172a;color:#e2e8f0;border:1px
 .match-right.bad{background:#450a0a;color:#fecaca}
 footer{padding:10px 16px;text-align:center;font-size:12px;color:#64748b;border-top:1px solid #334155}
 footer span{color:#94a3b8;font-weight:600}
+.plan-card{background:#0f172a;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:8px}
+.plan-card h4{color:#38bdf8;margin-bottom:6px;font-size:15px}
+.plan-card p{font-size:14px;color:#cbd5e1;line-height:1.4;margin-bottom:8px}
+.plan-btn{background:#2563eb;color:#fff;border:none;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer}
+.plan-btn.sec{background:#334155}
 </style>
 </head>
 <body>
@@ -70,6 +75,7 @@ footer span{color:#94a3b8;font-weight:600}
   <button id="mMatch" onclick="switchMode('match')">🧩 Пары</button>
   <button id="mFormulas" onclick="switchMode('formulas')">📐 Формулы</button>
   <button id="mTicket" onclick="switchMode('ticket')">🎓 Билет</button>
+  <button id="mPlan" onclick="switchMode('plan')">🎓 Как выучить</button>
 </div>
 <div class="card">
   <span class="badge" id="badge"></span>
@@ -155,11 +161,12 @@ const matchPairs = [
 {q:"Скорость", a:"Быстрота изменения положения"}
 ];
 
-const STORAGE_KEY = 'meh_progress_v10';
+const STORAGE_KEY = 'meh_progress_v11';
 let activeList = [], cur = 0, answered = false, correctCount = 0, mistakes = [];
 let progress = { errors: {}, history: {} };
 let currentMode = 'exam';
 let explainCurrent = null;
+let planPage = 0;
 
 function norm(s){ return (s||'').toLowerCase().replace(/[.,;:!?()\s–—-]/g,''); }
 function loadProgress(){
@@ -189,7 +196,7 @@ function uniqueOptions(item){
 function showEmpty(msg){ badge.textContent='Пусто'; qEl.textContent=msg; optsEl.innerHTML='<div class="empty">'+msg+'</div>'; fb.className=''; nextBtn.style.display='none'; }
 function toggleMenu(){ menu.classList.toggle('open'); }
 function setMenuActive(id){
-  ['mExam','mErrors','mWeak','mExplain','mMatch','mFormulas','mTicket'].forEach(x=>document.getElementById(x).classList.remove('active'));
+  ['mExam','mErrors','mWeak','mExplain','mMatch','mFormulas','mTicket','mPlan'].forEach(x=>document.getElementById(x).classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }
 
@@ -203,20 +210,83 @@ function switchMode(mode){
   else if (mode === 'match') { setMenuActive('mMatch'); modeTitle.textContent='Пары'; startMatch(); }
   else if (mode === 'formulas') { setMenuActive('mFormulas'); modeTitle.textContent='Формулы'; startFormulas(); }
   else if (mode === 'ticket') { setMenuActive('mTicket'); modeTitle.textContent='Билет'; startTicket(); }
+  else if (mode === 'plan') { setMenuActive('mPlan'); modeTitle.textContent='План'; planPage=0; startPlan(); }
 }
 
-function startExam(){ activeList = shuffle([...questions]); cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render(); }
+// ТЕМЫ для плана
+const topicRanges = {
+  statics:{name:"Статика и силы", range:[1,6]},
+  kinematics:{name:"Кинематика", range:[7,20]},
+  dynamics:{name:"Динамика", range:[21,36]},
+  constructions:{name:"Конструкции и деформации", range:[37,45]},
+  task:{name:"Задача", range:[46,46]}
+};
+
+function getByNumbers(a,b){ return questions.filter(q=>{ const m=q.q.match(/^(\d+)/); if(!m) return false; const n=+m[1]; return n>=a && n<=b; }); }
+
+// План
+function startPlan(){ planPage=0; renderPlan(); }
+function renderPlan(){
+  nextBtn.style.display='none';
+  badge.textContent='Как выучить';
+  const pages = 3;
+  if(planPage===0){
+    qEl.textContent='1. Учим блоками, а не всё подряд';
+    let html='<div class="plan-card"><h4>Разбей на 4 блока</h4><p>Учи по одному блоку за раз — так мозгу проще. Нажми на блок, чтобы пройти тест только по нему.</p>';
+    html+='<button class="plan-btn" onclick="startTopic(\'statics\')">Статика и силы (1–6)</button><br><br>';
+    html+='<button class="plan-btn" onclick="startTopic(\'kinematics\')">Кинематика (7–20)</button><br><br>';
+    html+='<button class="plan-btn" onclick="startTopic(\'dynamics\')">Динамика (21–36)</button><br><br>';
+    html+='<button class="plan-btn" onclick="startTopic(\'constructions\')">Конструкции (37–45)</button><br><br>';
+    html+='<button class="plan-btn sec" onclick="startTopic(\'task\')">Задача (46)</button>';
+    html+='</div>';
+    optsEl.innerHTML=html;
+    fb.className='';
+  } else if(planPage===1){
+    qEl.textContent='2. Сначала «Своими словами», потом тест';
+    optsEl.innerHTML='<div class="plan-card"><h4>Порядок</h4><p>Сначала вспоминаешь сам (режим «Своими словами»), потом проверяешь узнавание (тест). Так знание закрепляется сильнее.</p>'+
+      '<button class="plan-btn" onclick="switchMode(\'explain\')">🗣️ Своими словами</button><br><br>'+
+      '<button class="plan-btn" onclick="switchMode(\'exam\')">📝 Тест</button></div>';
+    fb.className='';
+  } else if(planPage===2){
+    qEl.textContent='3. Правило 3 проходов + формулы + пары + билет';
+    optsEl.innerHTML='<div class="plan-card"><h4>Проходы</h4><p>1-й — все вопросы, 2-й — ошибки, 3-й — слабые места.</p>'+
+      '<button class="plan-btn" onclick="switchMode(\'exam\')">Тест</button><br><br>'+
+      '<button class="plan-btn" onclick="switchMode(\'errors\')">⚠️ Ошибки</button><br><br>'+
+      '<button class="plan-btn" onclick="switchMode(\'weak\')">🔥 Слабые места</button></div>'+
+      '<div class="plan-card"><h4>Формулы и термины</h4>'+
+      '<button class="plan-btn" onclick="switchMode(\'formulas\')">📐 Формулы</button><br><br>'+
+      '<button class="plan-btn" onclick="switchMode(\'match\')">🧩 Пары</button></div>'+
+      '<div class="plan-card"><h4>Финальная репетиция</h4>'+
+      '<button class="plan-btn" onclick="switchMode(\'ticket\')">🎓 Билет</button></div>';
+    fb.className='';
+  }
+  // Кнопки навигации плана
+  let nav='';
+  if(planPage>0) nav+='<button class="plan-btn sec" style="width:48%;margin-right:4%" onclick="planPage--;renderPlan()">← Назад</button>';
+  if(planPage<pages-1) nav+='<button class="plan-btn" style="width:48%" onclick="planPage++;renderPlan()">Дальше →</button>';
+  else nav+='<button class="plan-btn" style="width:100%" onclick="switchMode(\'exam\')">Начать подготовку</button>';
+  optsEl.innerHTML += '<div style="display:flex;margin-top:12px">'+nav+'</div>';
+}
+
+function startTopic(key){
+  const r=topicRanges[key].range;
+  if(key==='task'){ activeList = questions.filter(q=>!q.q.match(/^\d+/)); }
+  else { activeList = shuffle(getByNumbers(r[0],r[1])); }
+  cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; nextBtn.onclick=next; render();
+}
+
+function startExam(){ activeList = shuffle([...questions]); cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; nextBtn.onclick=next; render(); }
 function startErrorsMode(){
   const errArr = Object.values(progress.errors);
   if (errArr.length === 0) return showEmpty('Ошибок пока нет! Пройди тест, и ошибки появятся здесь.');
   activeList = shuffle(errArr.map(e => { const found = questions.find(q => q.q === e.q); return found || { q: e.q, a: e.correct, e:'', keys:[], opts: [e.correct, '—', '—', '—'] }; }));
-  cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render();
+  cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; nextBtn.onclick=next; render();
 }
 function startWeakMode(){
   const errArr = Object.values(progress.errors).sort((a,b) => b.count - a.count);
   if (errArr.length === 0) return showEmpty('Слабых мест пока нет! Сначала пройди тест.');
   activeList = shuffle(errArr.map(e => { const found = questions.find(q => q.q === e.q); return found || { q: e.q, a: e.correct, e:'', keys:[], opts: [e.correct, '—', '—', '—'] }; }));
-  cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render();
+  cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; nextBtn.onclick=next; render();
 }
 
 function render(){
@@ -272,7 +342,7 @@ function showResults(){
   nextBtn.onclick=()=>{ startExam(); nextBtn.onclick=next; };
 }
 
-// 7. Объясни своими словами — с показом недостающих ключей и кнопкой «Понял, засчитать»
+// 7. Своими словами
 function startExplain(){
   nextBtn.style.display='none';
   explainCurrent = questions[Math.floor(Math.random()*questions.length)];
@@ -299,12 +369,9 @@ function checkExplain(){
   let html = msg;
   html += '<div style="margin-top:8px"><b>Эталон:</b> '+item.a+'</div>';
   html += '<div class="explain">💡 '+(item.e||'')+'</div>';
-  if (res.missing.length) {
-    html += '<div class="missing">Не хватает ключевых слов: '+res.missing.join(', ')+'</div>';
-  }
+  if (res.missing.length) html += '<div class="missing">Не хватает ключевых слов: '+res.missing.join(', ')+'</div>';
   html += '<div style="margin-top:8px;font-size:13px;color:#94a3b8">Твой ответ: '+user+'</div>';
-  fb.className=cls;
-  fb.innerHTML=html;
+  fb.className=cls; fb.innerHTML=html;
   optsEl.innerHTML='<div style="display:flex;gap:8px;margin-top:8px"><button class="main" onclick="acceptExplain()">✅ Понял, засчитать</button><button class="main" style="background:#334155" onclick="startExplain()">Ещё вопрос</button></div>';
   removeError(item.q);
 }
@@ -344,9 +411,7 @@ function assignRight(ans){
   const el = document.getElementById('mr_'+matchCurrentLeft);
   if(!el) return;
   matchAnswers[matchCurrentLeft] = ans;
-  el.textContent = ans;
-  el.classList.remove('sel');
-  matchCurrentLeft = null;
+  el.textContent = ans; el.classList.remove('sel'); matchCurrentLeft = null;
 }
 function checkMatch(){
   let allDone = true;
@@ -362,8 +427,7 @@ function checkMatch(){
     html+='<div class="result-item" style="background:#1e293b;border-left-color:'+(isOk?'#22c55e':'#ef4444')+'">'+
       '<div class="rq" style="color:#dbeafe">'+p.q+'</div>'+
       '<div class="rc">'+(isOk?'✅ Верно: ':'❌ Твой ответ: ')+matchAnswers[i]+'</div>'+
-      (isOk?'':'<div class="re">✅ Правильно: '+p.a+'</div>')+
-      '</div>';
+      (isOk?'':'<div class="re">✅ Правильно: '+p.a+'</div>')+'</div>';
   });
   fb.className='feedback ok show';
   fb.innerHTML='Результат: '+correct+' / '+matchPairsCurrent.length;
