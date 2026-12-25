@@ -3,16 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Механика — Тренажёр PRO</title>
+<title>Механика — Тренажёр</title>
 <style>
+*{box-sizing:border-box}
 body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:10px;display:flex;justify-content:center;min-height:100vh}
-.app{width:100%;max-width:600px;background:#1e293b;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:calc(100vh - 20px)}
-header{background:#2563eb;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:700;font-size:16px;gap:10px}
-.header-left{display:flex;align-items:center;gap:10px}
-.header-right{display:flex;align-items:center;gap:10px;font-size:13px;opacity:.95}
-.tabs{display:flex;background:#0f172a;border-bottom:1px solid #334155;flex-wrap:wrap}
-.tab{flex:1;min-width:90px;padding:10px 4px;text-align:center;font-size:12px;font-weight:700;cursor:pointer;color:#94a3b8;border:none;background:none}
-.tab.active{color:#38bdf8;border-bottom:2px solid #38bdf8}
+.app{width:100%;max-width:600px;background:#1e293b;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:calc(100vh - 20px);position:relative}
+header{background:#2563eb;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:700;font-size:15px;gap:10px}
+.header-left{display:flex;align-items:center;gap:8px}
+.header-right{display:flex;align-items:center;gap:10px;font-size:12px;opacity:.95}
+.menu-btn{background:rgba(255,255,255,.15);border:none;color:#fff;font-size:18px;width:34px;height:34px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.menu{position:absolute;top:52px;left:10px;right:10px;background:#1e293b;border:1px solid #334155;border-radius:14px;padding:8px;display:none;flex-direction:column;gap:6px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.menu.open{display:flex}
+.menu button{background:#0f172a;color:#e2e8f0;border:none;padding:12px;border-radius:10px;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.menu button.active{background:#1d4ed8;color:#fff}
 .card{padding:16px;flex:1;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
 .badge{background:#1d4ed8;color:#dbeafe;font-size:12px;padding:4px 10px;border-radius:99px;width:fit-content}
 .q{font-size:18px;font-weight:700;line-height:1.4;margin-bottom:8px}
@@ -51,18 +54,23 @@ footer span{color:#94a3b8;font-weight:600}
 <body>
 <div class="app">
 <header>
-  <div class="header-left"><span>⚙️ Механика PRO</span></div>
+  <div class="header-left">
+    <button class="menu-btn" onclick="toggleMenu()">☰</button>
+    <span id="modeTitle">Тест</span>
+  </div>
   <div class="header-right"><span id="clock">--:--:--</span><span id="score">0 / 46</span></div>
 </header>
-<div class="tabs">
-  <button class="tab active" id="tabExam" onclick="switchTab('exam')">📝 Экзамен</button>
-  <button class="tab" id="tabErrors" onclick="switchTab('errors')">⚠️ Ошибки</button>
-  <button class="tab" id="tabWeak" onclick="switchTab('weak')">🔥 Слабые</button>
-  <button class="tab" id="tabExplain" onclick="switchTab('explain')">🗣️ Своими</button>
-  <button class="tab" id="tabMatch" onclick="switchTab('match')">🧩 Пары</button>
-  <button class="tab" id="tabFormulas" onclick="switchTab('formulas')">📐 Формулы</button>
-  <button class="tab" id="tabTicket" onclick="switchTab('ticket')">🎓 Билет</button>
+
+<div class="menu" id="menu">
+  <button id="mExam" class="active" onclick="switchMode('exam')">📝 Тест (все вопросы)</button>
+  <button id="mErrors" onclick="switchMode('errors')">⚠️ Мои ошибки</button>
+  <button id="mWeak" onclick="switchMode('weak')">🔥 Слабые места</button>
+  <button id="mExplain" onclick="switchMode('explain')">🗣️ Своими словами</button>
+  <button id="mMatch" onclick="switchMode('match')">🧩 Пары</button>
+  <button id="mFormulas" onclick="switchMode('formulas')">📐 Формулы</button>
+  <button id="mTicket" onclick="switchMode('ticket')">🎓 Билет</button>
 </div>
+
 <div class="card">
   <span class="badge" id="badge"></span>
   <div class="q" id="q"></div>
@@ -71,11 +79,6 @@ footer span{color:#94a3b8;font-weight:600}
 </div>
 <div class="ctrl">
   <button class="main" id="nextBtn" onclick="next()" disabled>Дальше →</button>
-  <div style="display:flex;gap:8px">
-    <button class="main" style="background:#334155" onclick="exportProgress()">📤 Экспорт</button>
-    <button class="main" style="background:#334155" onclick="document.getElementById('importFile').click()">📥 Импорт</button>
-  </div>
-  <input type="file" id="importFile" style="display:none" accept=".json" onchange="importProgress(event)">
   <button class="main reset" onclick="resetProgress()">🗑 Сбросить весь прогресс</button>
 </div>
 <footer>Автор: <span>bardusov77</span></footer>
@@ -152,9 +155,10 @@ const matchPairs = [
 {q:"Скорость", a:"Быстрота изменения положения"}
 ];
 
-const STORAGE_KEY = 'meh_progress_v7';
+const STORAGE_KEY = 'meh_progress_v8';
 let activeList = [], cur = 0, answered = false, correctCount = 0, mistakes = [];
 let progress = { errors: {}, history: {} };
+let currentMode = 'exam';
 
 function norm(s){ return (s||'').toLowerCase().replace(/[.,;:!?()\s–—-]/g,''); }
 function loadProgress(){
@@ -171,7 +175,8 @@ function addError(qObj, myAnswer){
 function removeError(qText){ delete progress.errors[qText]; saveProgress(); }
 
 const qEl=document.getElementById('q'),optsEl=document.getElementById('opts'),fb=document.getElementById('fb'),
-badge=document.getElementById('badge'),score=document.getElementById('score'),nextBtn=document.getElementById('nextBtn');
+badge=document.getElementById('badge'),score=document.getElementById('score'),nextBtn=document.getElementById('nextBtn'),
+menu=document.getElementById('menu'),modeTitle=document.getElementById('modeTitle');
 
 function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function uniqueOptions(item){
@@ -182,16 +187,35 @@ function uniqueOptions(item){
 }
 function showEmpty(msg){ badge.textContent='Пусто'; qEl.textContent=msg; optsEl.innerHTML='<div class="empty">'+msg+'</div>'; fb.className=''; nextBtn.style.display='none'; }
 
+function toggleMenu(){ menu.classList.toggle('open'); }
+
+function setMenuActive(id){
+  ['mExam','mErrors','mWeak','mExplain','mMatch','mFormulas','mTicket'].forEach(x=>document.getElementById(x).classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function switchMode(mode){
+  currentMode = mode;
+  menu.classList.remove('open');
+  if (mode === 'exam') { setMenuActive('mExam'); modeTitle.textContent='Тест'; startExam(); }
+  else if (mode === 'errors') { setMenuActive('mErrors'); modeTitle.textContent='Ошибки'; startErrorsMode(); }
+  else if (mode === 'weak') { setMenuActive('mWeak'); modeTitle.textContent='Слабые'; startWeakMode(); }
+  else if (mode === 'explain') { setMenuActive('mExplain'); modeTitle.textContent='Своими'; startExplain(); }
+  else if (mode === 'match') { setMenuActive('mMatch'); modeTitle.textContent='Пары'; startMatch(); }
+  else if (mode === 'formulas') { setMenuActive('mFormulas'); modeTitle.textContent='Формулы'; startFormulas(); }
+  else if (mode === 'ticket') { setMenuActive('mTicket'); modeTitle.textContent='Билет'; startTicket(); }
+}
+
 function startExam(){ activeList = shuffle([...questions]); cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render(); }
 function startErrorsMode(){
   const errArr = Object.values(progress.errors);
-  if (errArr.length === 0) return showEmpty('Ошибок пока нет! Пройди экзамен, и ошибки появятся здесь.');
+  if (errArr.length === 0) return showEmpty('Ошибок пока нет! Пройди тест, и ошибки появятся здесь.');
   activeList = shuffle(errArr.map(e => { const found = questions.find(q => q.q === e.q); return found || { q: e.q, a: e.correct, e:'', opts: [e.correct, '—', '—', '—'] }; }));
   cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render();
 }
 function startWeakMode(){
   const errArr = Object.values(progress.errors).sort((a,b) => b.count - a.count);
-  if (errArr.length === 0) return showEmpty('Слабых мест пока нет! Сначала пройди экзамен.');
+  if (errArr.length === 0) return showEmpty('Слабых мест пока нет! Сначала пройди тест.');
   activeList = shuffle(errArr.map(e => { const found = questions.find(q => q.q === e.q); return found || { q: e.q, a: e.correct, e:'', opts: [e.correct, '—', '—', '—'] }; }));
   cur=0; correctCount=0; mistakes=[]; nextBtn.style.display='block'; render();
 }
@@ -252,4 +276,100 @@ function showResults(){
 // 7. Объясни своими словами
 function startExplain(){
   nextBtn.style.display='none';
-  const item = questions[Math.floor(Math.random()
+  const item = questions[Math.floor(Math.random()*questions.length)];
+  badge.textContent='Объясни своими словами';
+  qEl.textContent=item.q;
+  optsEl.innerHTML='<textarea id="userExplain" placeholder="Напиши ответ своими словами..."></textarea><button class="main" style="margin-top:8px" onclick="checkExplain(\''+item.q.replace(/'/g,"\\'")+'\')">Проверить</button>';
+  fb.className='';
+}
+function checkExplain(qText){
+  const item = questions.find(q=>q.q===qText);
+  const user = document.getElementById('userExplain').value;
+  fb.className='feedback ok show';
+  fb.innerHTML='<b>Эталон:</b> '+item.a+'<div class="explain">💡 '+item.e+'</div><div style="margin-top:8px;font-size:13px;color:#94a3b8">Твой ответ: '+user+'</div>';
+  optsEl.innerHTML='<button class="main" onclick="startExplain()">Ещё вопрос</button>';
+}
+
+// 8. Пары
+let matchSel=null;
+function startMatch(){
+  nextBtn.style.display='none';
+  badge.textContent='Сопоставь пары';
+  qEl.textContent='Нажми на правый вариант, чтобы сопоставить с левым';
+  optsEl.innerHTML='';
+  const pairs = shuffle([...matchPairs]).slice(0,5);
+  const left = shuffle([...pairs]);
+  const right = shuffle([...pairs]);
+  let html='<div class="match-list">';
+  left.forEach((p)=>{
+    html+='<div class="match-row"><div class="match-left">'+p.q+'</div><div class="match-right" data-q="'+p.q+'" onclick="pickMatch(this)">?</div></div>';
+  });
+  html+='</div><div style="margin-top:10px;font-weight:700">Варианты:</div>';
+  right.forEach(r=>{
+    html+='<div class="opt" onclick="assignMatch(this,\''+r.a.replace(/'/g,"\\'")+'\')">'+r.a+'</div>';
+  });
+  optsEl.innerHTML=html;
+  fb.className='';
+}
+let matchCurrent=null;
+function pickMatch(el){ matchCurrent=el; document.querySelectorAll('.match-right').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); }
+function assignMatch(el, ans){
+  if(!matchCurrent) return;
+  const q = matchCurrent.dataset.q;
+  const pair = matchPairs.find(p=>p.q===q);
+  if(pair.a===ans){ matchCurrent.classList.add('done'); matchCurrent.textContent=ans; matchCurrent.classList.remove('sel'); matchCurrent=null; el.classList.add('disabled'); }
+  else { matchCurrent.classList.add('bad'); setTimeout(()=>matchCurrent.classList.remove('bad'),500); }
+}
+
+// 9. Формулы
+let formulaCur=0, formulaScore=0;
+function startFormulas(){
+  formulaCur=0; formulaScore=0;
+  nextBtn.style.display='none';
+  renderFormula();
+}
+function renderFormula(){
+  if(formulaCur>=formulas.length){ badge.textContent='Формулы'; qEl.textContent='Готово!'; optsEl.innerHTML='<div class="summary">'+formulaScore+' / '+formulas.length+'</div><button class="main" onclick="startFormulas()">Заново</button>'; fb.className=''; return; }
+  const f=formulas[formulaCur];
+  badge.textContent='Формула '+(formulaCur+1)+' из '+formulas.length;
+  qEl.textContent='Что означает: '+f.q+' ?';
+  const opts=[f.a,...shuffle(formulas.filter(x=>x.a!==f.a)).slice(0,3).map(x=>x.a)];
+  optsEl.innerHTML='';
+  shuffle(opts).forEach(o=>{
+    const d=document.createElement('div'); d.className='opt'; d.textContent=o;
+    d.onclick=()=>{ if(o===f.a){ formulaScore++; d.classList.add('correct'); } else { d.classList.add('wrong'); document.querySelectorAll('.opt').forEach(x=>{if(x.textContent===f.a)x.classList.add('correct');}); } setTimeout(()=>{formulaCur++;renderFormula();},600); };
+    optsEl.appendChild(d);
+  });
+  fb.className='';
+}
+
+// 10. Билет
+function startTicket(){
+  nextBtn.style.display='none';
+  badge.textContent='Билет';
+  qEl.textContent='Случайный билет — 3 вопроса';
+  const ticket=shuffle([...questions]).slice(0,3);
+  let html='';
+  ticket.forEach((t,i)=>{ html+='<div class="result-item" style="background:#1e293b;border-left-color:#2563eb"><div class="rq" style="color:#dbeafe">'+(i+1)+'. '+t.q+'</div><div class="rc">✅ '+t.a+'</div><div class="re">💡 '+t.e+'</div></div>'; });
+  optsEl.innerHTML=html+'<button class="main" onclick="startTicket()">Другой билет</button>';
+  fb.className='';
+}
+
+function resetProgress(){
+  if (!confirm('Сбросить весь прогресс (ошибки и историю)?')) return;
+  progress={errors:{},history:{}}; saveProgress(); switchMode('exam');
+}
+
+function updateClock(){
+  const el=document.getElementById('clock');
+  if(!el) return;
+  const now=new Date();
+  const msk=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(now);
+  el.textContent=msk+' МСК';
+}
+setInterval(updateClock,1000); updateClock();
+
+loadProgress(); startExam();
+</script>
+</body>
+</html>
